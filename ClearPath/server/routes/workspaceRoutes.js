@@ -233,12 +233,12 @@ router.post('/quizzes/generate', rateLimitAI, async (req, res) => {
   if (!subject || !topic || !Number.isInteger(count) || count < 3 || count > 15) return res.status(400).json({ error: 'Choose a subject, topic, and between 3 and 15 questions.', code: 'INVALID_QUIZ_INPUT' });
   try {
     const workspace = await getWorkspace(req.account._id);
-    const questions = await createQuiz({ subject, topic, count });
+    const { questions, sourceType } = await createQuiz({ subject, topic, count });
     workspace.quizzes.push({ title: `${topic} practice`, subject, topic, questions });
     workspace.updatedAt = new Date();
     await workspace.save();
     const quiz = workspace.quizzes[workspace.quizzes.length - 1];
-    res.status(201).json({ quiz: { id: String(quiz._id), title: quiz.title, subject, topic, sourceType: process.env.GEMINI_API_KEY ? 'ai-generated' : 'guided-practice', questions: quiz.questions.map(({ prompt, options }) => ({ prompt, options })) } });
+    res.status(201).json({ quiz: { id: String(quiz._id), title: quiz.title, subject, topic, sourceType, questions: quiz.questions.map(({ prompt, options }) => ({ prompt, options })) } });
   } catch (error) {
     console.error('Quiz generation failed:', error.message);
     res.status(502).json({ error: 'We could not create a valid quiz. Please try again.', code: 'QUIZ_GENERATION_FAILED' });

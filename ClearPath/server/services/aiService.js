@@ -1,4 +1,4 @@
-const { GoogleGenerativeAI } = require('@google/generative-ai');
+const { generateText, hasGeminiKey, extractJson } = require('./geminiProvider');
 
 async function generateBacklogSolution(studentData, prerequisites, examCalendar, eligibilityRules) {
   const target = studentData.target || 'placement';
@@ -80,9 +80,9 @@ STRICT INSTRUCTIONS:
 - Be highly specific, actionable, and motivating — not generic.
 - Return ONLY valid JSON. No markdown, no explanations outside the JSON.`;
 
-  // Dynamic mock if no API key
-  if (!process.env.GEMINI_API_KEY || process.env.GEMINI_API_KEY === 'your_gemini_api_key_here') {
-    console.log('Using dynamic mock AI response (GEMINI_API_KEY not provided)');
+  // Dynamic local plan if neither server-side provider has a key.
+  if (!hasGeminiKey()) {
+    console.log('Using offline plan because no AI provider key is configured.');
     const today = new Date();
 
     const targetAdvice = {
@@ -170,21 +170,57 @@ STRICT INSTRUCTIONS:
     };
   }
 
-  const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-  const model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
-
-  const result = await model.generateContent(prompt);
-  const text = result.response.text();
-
-  // Strip any markdown fences if present
-  const clean = text.replace(/```json|```/g, '').trim();
-
   try {
-    return JSON.parse(clean);
-  } catch (err) {
-    console.error('Gemini response parse failed:', err, text);
-    throw new Error('Failed to parse AI response from Gemini');
+    const result = await generateText(prompt, { json: true, maxTokens: 8192, validate: extractJson });
+    return result.value;
+  } catch (error) {
+    console.warn(`Gemini Flash-Lite unavailable (${Number(error?.status || error?.statusCode) || error?.code || error?.name || 'unknown error'}); returning a clearly labeled local study plan.`);
+    return createOfflinePlan(studentData, backlogs, target, targetLabels);
   }
+}
+
+function createOfflinePlan(studentData, backlogs, target, targetLabels) {
+  const ordered = [...backlogs].sort((a, b) => {
+    if (a.examDate && b.examDate && a.examDate !== b.examDate) return a.examDate.localeCompare(b.examDate);
+    if (a.examDate) return -1;
+    if (b.examDate) return 1;
+    return (a.semester || 0) - (b.semester || 0);
+  });
+  const clearing_order = ordered.map((backlog, index) => ({
+    course: backlog.course,
+    reason: backlog.examDate ? `Prioritized by the exam date you entered (${backlog.examDate}).` : 'Prioritized by semester; confirm the exam timetable with your institution.',
+    priority_rank: index + 1,
+    weeks_to_clear: Math.max(1, Math.ceil((Number(backlog.estimatedHours) || 18) / Math.max(1, (Number(studentData.dailyStudyHours) || 2) * Math.max(1, (studentData.studyDays || []).length))))
+  }));
+  const strategies = ordered.map(backlog => ({
+    course: backlog.course,
+    study_strategy: 'Review the syllabus, practice past questions, and use active recall. Check difficult answers against your course notes or instructor guidance.',
+    daily_hours: Math.min(Number(studentData.dailyStudyHours) || 2, 2),
+    key_topics: backlog.topics?.length ? backlog.topics : [`Core concepts in ${backlog.course}`, 'Past exam questions'],
+    resources: ['Your course notes and syllabus', 'Past papers provided by your institution'],
+    tips: 'Keep an error log and revisit missed questions after a day and again after a week.'
+  }));
+  const weekly_breakdown = ordered.map((backlog, index) => ({
+    week: index + 1,
+    focus: backlog.course,
+    tasks: ['Review the syllabus and identify weak topics', 'Study in short sessions on your selected study days', 'Solve and review past questions'],
+    milestone: `Complete a timed practice set for ${backlog.course} and review mistakes.`
+  }));
+  return {
+    clearing_order,
+    deadline_alerts: ordered.filter(item => item.examDate).map(item => ({ course: item.course, deadline: item.examDate, days_left: Math.max(0, Math.ceil((new Date(`${item.examDate}T00:00:00Z`) - new Date()) / 86400000)), urgency: 'medium', action: 'Confirm this exam date with your institution and plan revision backwards from it.' })),
+    eligibility_impact: [{ opportunity: targetLabels[target], currently_eligible: ordered.length === 0, blocking_courses: ordered.map(item => item.course), advice: 'Requirements vary by institution and employer; check the current criteria for each opportunity.', after_clearing: 'Clearing these courses may expand your options, subject to the current requirements.' }],
+    strategies,
+    learning_plan: {
+      total_weeks: Math.max(ordered.length, 1),
+      weekly_breakdown,
+      daily_schedule: { morning: 'Use one selected study day for focused concept review.', afternoon: 'On another selected study day, solve practice questions.', evening: 'Review your error log briefly and keep rest days free.', available_days: studentData.studyDays || [], daily_hours: Number(studentData.dailyStudyHours) || 2, exam_date: studentData.examDate || null },
+      target_specific_advice: 'This is a locally generated outline. Adjust the order against confirmed exam dates and your institution’s requirements.'
+    },
+    risk_assessment: { level: ordered.length > 2 ? 'high' : 'medium', reason: `${ordered.length} pending course(s) need a realistic study schedule.`, consequence_if_ignored: 'Missing an exam opportunity may delay progress; confirm the next available attempt with your institution.' },
+    summary_message: `A basic offline study plan is ready for ${ordered.length} course(s). Gemini is temporarily unavailable, so review this outline against your syllabus and confirmed exam dates.`,
+    generation_mode: 'offline_fallback'
+  };
 }
 
 module.exports = { generateBacklogSolution };

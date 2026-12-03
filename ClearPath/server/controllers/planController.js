@@ -60,7 +60,23 @@ exports.generatePlan = async (req, res) => {
     res.json(solution);
 
   } catch (err) {
-    console.error('Plan generation failed:', err);
+    const status = Number(err?.status || err?.statusCode);
+    // Keep provider credentials and raw upstream details out of API responses.
+    if (status === 503 || status === 429) {
+      console.error(`Plan generation temporarily unavailable (${status}).`);
+      return res.status(status).json({
+        error: 'Gemini is temporarily busy. Please wait a minute and try again.',
+        code: 'AI_TEMPORARILY_UNAVAILABLE'
+      });
+    }
+    if (status === 401 || status === 403) {
+      console.error(`Plan generation provider rejected credentials (${status}).`);
+      return res.status(503).json({
+        error: 'Gemini rejected the configured API key or project access. Check the server GEMINI_API_KEY and Google AI Studio project settings.',
+        code: 'AI_CONFIGURATION_ERROR'
+      });
+    }
+    console.error('Plan generation failed:', err?.message || err);
     res.status(500).json({ error: 'We could not generate your plan. Please try again.', code: 'PLAN_GENERATION_FAILED' });
   }
 };
