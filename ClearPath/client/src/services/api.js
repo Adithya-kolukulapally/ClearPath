@@ -1,9 +1,14 @@
-// In local development, use Vite's /api proxy to reach the local server. A
-// configured API URL still takes precedence, and deployed builds keep the
-// hosted API fallback.
-const API_BASE = (import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? "/api" : "https://clearpath-bz7p.onrender.com/api")).replace(/\/$/, "");
+// Vite proxies /api locally. Deployed builds must point at the separate API
+// web service through VITE_API_BASE_URL; static hosting cannot serve API routes.
+const configuredApiUrl = import.meta.env.VITE_API_BASE_URL?.trim().replace(/\/+$/, "");
+const API_BASE = configuredApiUrl
+  ? (configuredApiUrl.endsWith("/api") ? configuredApiUrl : `${configuredApiUrl}/api`)
+  : import.meta.env.DEV ? "/api" : "";
 
 async function request(path, options = {}) {
+  if (!API_BASE) {
+    throw new Error("The deployed API URL is not configured. Set VITE_API_BASE_URL to the backend service URL and redeploy.");
+  }
   let res;
   try {
     res = await fetch(`${API_BASE}${path}`, options);
