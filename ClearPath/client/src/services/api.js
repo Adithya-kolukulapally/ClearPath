@@ -1,4 +1,7 @@
-const API_BASE = (import.meta.env.VITE_API_BASE_URL || "https://clearpath-bz7p.onrender.com/api").replace(/\/$/, "");
+// In local development, use Vite's /api proxy to reach the local server. A
+// configured API URL still takes precedence, and deployed builds keep the
+// hosted API fallback.
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? "/api" : "https://clearpath-bz7p.onrender.com/api")).replace(/\/$/, "");
 
 async function request(path, options = {}) {
   let res;

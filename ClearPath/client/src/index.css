@@ -936,6 +936,7 @@ button:focus-visible { outline: 3px solid rgba(61, 139, 102, 0.3); outline-offse
 .auth-input-wrap { position: relative; display: flex; align-items: center; }
 .auth-input-wrap > svg { position: absolute; left: 15px; width: 20px; height: 20px; fill: none; stroke: #5d91d6; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .auth-input-wrap input { width: 100%; min-height: 54px; padding: 0 48px; border: 1.5px solid var(--auth-border); border-radius: 12px; color: #263e5c; background: #fff; font-family: inherit; font-size: .82rem; transition: border-color .16s, box-shadow .16s; }
+.auth-input-wrap .auth-password-input { padding-right: 66px; text-overflow: ellipsis; }
 .auth-input-wrap input::placeholder { color: #8ca1bc; opacity: 1; }
 .auth-input-wrap input:focus { border-color: #6b86fa; box-shadow: 0 0 0 4px rgba(98, 125, 243, .12); outline: 0; }
 .password-visibility { position: absolute; right: 12px; padding: 5px; color: #7188a4; background: transparent; font-size: .66rem; }
@@ -2352,4 +2353,50 @@ body { color: var(--clearpath-ink); background: var(--clearpath-canvas); }
 @media (max-width: 800px) {
   .student-workspace.ai-tutor-active.chat-input-focused .mobile-bottom-nav { transform: translateY(110%); }
   .student-workspace.ai-tutor-active.chat-input-focused .workspace-content { padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+}
+
+/* Phone-first sizing for the planner, backlog editor, and workspace controls. */
+@media (max-width: 760px) {
+  html { -webkit-text-size-adjust: 100%; }
+  .auth-page { grid-template-columns: minmax(0, 1fr); }
+  .auth-page { width: 100vw; max-width: 100vw; overflow-x: clip; }
+  .auth-panel { box-sizing: border-box; width: 100vw; max-width: 100vw; min-width: 0; overflow: hidden; }
+  .auth-card { box-sizing: border-box; width: 100%; min-width: 0; margin-inline: auto; }
+  .app-container:not(.auth-shell):not(.workspace-shell) { min-height: 100dvh; padding: 20px 12px calc(28px + env(safe-area-inset-bottom)); }
+  .app-container:not(.auth-shell):not(.workspace-shell) .app-header { margin-bottom: 17px; }
+  .app-container:not(.auth-shell):not(.workspace-shell) .app-header h1 { font-size: clamp(1.65rem, 8vw, 2.2rem); }
+  .app-container:not(.auth-shell):not(.workspace-shell) .app-header p { font-size: .88rem; line-height: 1.5; }
+  .app-container:not(.auth-shell):not(.workspace-shell) .app-main { gap: 12px; }
+  .app-container:not(.auth-shell):not(.workspace-shell) .student-form { padding: 20px 15px; }
+  .app-container:not(.auth-shell):not(.workspace-shell) .form-intro { padding-bottom: 18px; }
+  .app-container:not(.auth-shell):not(.workspace-shell) .form-section { padding: 18px 12px; }
+  .app-container:not(.auth-shell):not(.workspace-shell) .section-heading { gap: 9px; margin-bottom: 14px; }
+  .app-container:not(.auth-shell):not(.workspace-shell) .backlog-context { grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 8px 0 0; padding: 11px; }
+  .app-container:not(.auth-shell):not(.workspace-shell) .backlog-fields-header { display: none; }
+  .app-container:not(.auth-shell):not(.workspace-shell) .backlog-row { grid-template-columns: minmax(0, 1fr) 42px; gap: 8px; }
+  .app-container:not(.auth-shell):not(.workspace-shell) .backlog-row .form-group:first-child { grid-column: 1 / -1; }
+  .app-container:not(.auth-shell):not(.workspace-shell) .backlog-row .form-group:nth-child(2),
+  .app-container:not(.auth-shell):not(.workspace-shell) .backlog-row .form-group:nth-child(3) { grid-column: 1; display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: center; gap: 8px; }
+  .app-container:not(.auth-shell):not(.workspace-shell) .backlog-row .form-group:nth-child(3) { grid-row: 3; }
+  .app-container:not(.auth-shell):not(.workspace-shell) .backlog-row .remove-backlog { grid-column: 2; grid-row: 2 / 4; align-self: center; }
+  .app-container:not(.auth-shell):not(.workspace-shell) .form-footer { grid-template-columns: minmax(0, 1fr); gap: 13px; padding-top: 17px; }
+  .app-container:not(.auth-shell):not(.workspace-shell) .form-footer p { max-width: none; }
+  .app-container:not(.auth-shell):not(.workspace-shell) .form-footer .btn-primary { width: 100%; min-height: 48px; }
+  .app-container:not(.auth-shell):not(.workspace-shell) input:not([type="checkbox"]),
+  .app-container:not(.auth-shell):not(.workspace-shell) select,
+  .app-container:not(.auth-shell):not(.workspace-shell) textarea,
+  .auth-shell input { font-size: 16px; }
+  .mobile-bottom-nav { padding-bottom: max(6px, env(safe-area-inset-bottom)); }
+  .workspace-content-shell .workspace-content { -webkit-overflow-scrolling: touch; }
+  .workspace-content-shell .workspace-content :is(button, a, input[type="checkbox"], select) { touch-action: manipulation; }
+}
+@media (max-width: 390px) {
+  .auth-switch { right: 12px; left: 12px; justify-content: flex-end; gap: 7px; font-size: .67rem; }
+  .app-container:not(.auth-shell):not(.workspace-shell) { padding-right: 9px; padding-left: 9px; }
+  .app-container:not(.auth-shell):not(.workspace-shell) .student-form { padding: 17px 11px; }
+  .app-container:not(.auth-shell):not(.workspace-shell) .form-section { padding-right: 9px; padding-left: 9px; }
+  .app-container:not(.auth-shell):not(.workspace-shell) .section-heading h3 { font-size: .94rem; }
+  .app-container:not(.auth-shell):not(.workspace-shell) .day-options { gap: 6px; }
+  .app-container:not(.auth-shell):not(.workspace-shell) .day-option span { min-width: 42px; }
+  .auth-card { max-width: 100%; }
 }
