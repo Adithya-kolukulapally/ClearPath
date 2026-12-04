@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const initialBacklog = () => ({ course: "", semester: "", attempts: 1, topicsText: "", difficulty: "moderate", estimatedHours: "3", examDate: "" });
 const getLocalDate = () => {
@@ -12,6 +12,10 @@ const readDraft = email => {
 };
 
 export default function StudentForm({ initialName, initialEmail, initialData, onSubmit, isLoading }) {
+  const [currentStep, setCurrentStep] = useState(0);
+  const previousStepRef = useRef(0);
+  const activeStepRef = useRef(null);
+  const stepLabels = ["Profile", "Academics", "Goal", "Backlogs", "Schedule"];
   const [form, setForm] = useState(() => {
     const defaults = {
       name: initialName || "",
@@ -46,6 +50,14 @@ export default function StudentForm({ initialName, initialEmail, initialData, on
     catch { /* Draft saving is best-effort when browser storage is unavailable. */ }
   }, [form, initialEmail, initialName]);
 
+  useEffect(() => {
+    if (previousStepRef.current === currentStep) return;
+    previousStepRef.current = currentStep;
+    if (!activeStepRef.current) return;
+    activeStepRef.current.focus({ preventScroll: true });
+    activeStepRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [currentStep]);
+
   const update = (field, value) => setForm(current => ({ ...current, [field]: value }));
   const updateBacklog = (index, field, value) => setForm(current => ({
     ...current,
@@ -58,8 +70,29 @@ export default function StudentForm({ initialName, initialEmail, initialData, on
       : [...current.studyDays, day].sort((a, b) => a - b)
   }));
 
+  const validateStep = () => {
+    const fields = activeStepRef.current?.querySelectorAll("input, select, textarea") || [];
+    for (const field of fields) {
+      if (!field.checkValidity()) {
+        field.reportValidity();
+        field.focus();
+        return false;
+      }
+    }
+    if (currentStep === 4 && form.studyDays.length === 0) return false;
+    return true;
+  };
+
+  const goNext = () => {
+    if (validateStep()) setCurrentStep(step => Math.min(step + 1, stepLabels.length - 1));
+  };
+
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (currentStep < stepLabels.length - 1) {
+      goNext();
+      return;
+    }
     try {
       const submitted = await onSubmit({
       ...form,
@@ -90,27 +123,43 @@ export default function StudentForm({ initialName, initialEmail, initialData, on
     <form className="student-form" onSubmit={handleSubmit}>
       <div className="form-intro">
         <span className="eyebrow">PERSONALIZED STUDY PLAN</span>
-        <h2>Tell us where you are</h2>
-        <p>Your schedule and exam date help us shape a plan around the time you actually have.</p>
+        <h2>Let’s build your study plan</h2>
+        <p>Step {currentStep + 1} of {stepLabels.length} <span aria-hidden="true">·</span> {stepLabels[currentStep]}</p>
       </div>
 
-      <section className="form-section" aria-labelledby="profile-heading">
+      <ol className="form-progress" aria-label="Study plan setup progress" style={{ "--wizard-progress": currentStep / (stepLabels.length - 1) }}>
+        {stepLabels.map((label, index) => <li className={index === currentStep ? "current" : index < currentStep ? "complete" : ""} aria-current={index === currentStep ? "step" : undefined} key={label}><span>{index < currentStep ? "✓" : `0${index + 1}`}</span><span>{label}</span></li>)}
+      </ol>
+
+      {currentStep === 0 && <section ref={activeStepRef} className="form-section form-step" tabIndex={-1} aria-labelledby="profile-heading">
         <div className="section-heading"><span className="section-index">01</span><div><h3 id="profile-heading">Your profile</h3><p>Used to tailor recommendations to your goal.</p></div></div>
         <div className="form-grid">
           <div className="form-group"><label htmlFor="student-name">Full name</label><input id="student-name" autoComplete="name" value={form.name} onChange={e => update("name", e.target.value)} required /></div>
           <div className="form-group"><label htmlFor="student-email">Email address</label><input id="student-email" type="email" autoComplete="email" value={form.email} onChange={e => update("email", e.target.value)} required /></div>
+        </div>
+      </section>}
+
+      {currentStep === 1 && <section ref={activeStepRef} className="form-section form-step" tabIndex={-1} aria-labelledby="academic-heading">
+        <div className="section-heading"><span className="section-index">02</span><div><h3 id="academic-heading">Your academics</h3><p>A few details help us tailor your plan.</p></div></div>
+        <div className="form-grid">
           <div className="form-group"><label htmlFor="university">University <span className="optional-label">Optional</span></label><input id="university" value={form.universityName} onChange={e => update("universityName", e.target.value)} placeholder="Your university" /></div>
           <div className="form-group"><label htmlFor="program">Degree / program <span className="optional-label">Optional</span></label><input id="program" value={form.course} onChange={e => update("course", e.target.value)} placeholder="e.g. B.Tech" /></div>
           <div className="form-group"><label htmlFor="branch">Branch <span className="optional-label">Optional</span></label><input id="branch" value={form.branch} onChange={e => update("branch", e.target.value)} placeholder="e.g. Computer Science" /></div>
           <div className="form-group"><label htmlFor="semester">Current semester</label><input id="semester" type="number" min="1" max="20" value={form.currentSemester} onChange={e => update("currentSemester", e.target.value)} required /></div>
+        </div>
+      </section>}
+
+      {currentStep === 2 && <section ref={activeStepRef} className="form-section form-step" tabIndex={-1} aria-labelledby="goal-heading">
+        <div className="section-heading"><span className="section-index">03</span><div><h3 id="goal-heading">Your next goal</h3><p>Optional academic details can help personalize your recommendations.</p></div></div>
+        <div className="form-grid">
           <div className="form-group"><label htmlFor="cgpa">CGPA <span className="optional-label">Optional</span></label><input id="cgpa" type="number" min="0" max="10" step="0.01" value={form.cgpa} onChange={e => update("cgpa", e.target.value)} placeholder="Out of 10" /></div>
           <div className="form-group"><label htmlFor="attendance">Attendance % <span className="optional-label">Optional</span></label><input id="attendance" type="number" min="0" max="100" value={form.attendance} onChange={e => update("attendance", e.target.value)} placeholder="0–100" /></div>
           <div className="form-group"><label htmlFor="target">Your next goal</label><select id="target" value={form.target} onChange={e => update("target", e.target.value)}><option value="placement">Campus placement</option><option value="higher_studies">Higher studies</option><option value="scholarship">Scholarship</option></select></div>
         </div>
-      </section>
+      </section>}
 
-      <section className="form-section" aria-labelledby="backlogs-heading">
-        <div className="section-heading"><span className="section-index">02</span><div><h3 id="backlogs-heading">Backlogs to clear</h3><p>Add each subject and a little context about your attempts.</p></div></div>
+      {currentStep === 3 && <section ref={activeStepRef} className="form-section form-step" tabIndex={-1} aria-labelledby="backlogs-heading">
+        <div className="section-heading"><span className="section-index">04</span><div><h3 id="backlogs-heading">Backlogs to clear</h3><p>Add each subject and a little context about your attempts.</p></div></div>
         <div className="backlog-fields-header" aria-hidden="true"><span>Subject</span><span>Semester</span><span>Attempts</span><span></span></div>
         <div className="backlog-list">
           {form.backlogs.map((backlog, index) => (
@@ -123,19 +172,27 @@ export default function StudentForm({ initialName, initialEmail, initialData, on
           ))}
         </div>
         <button type="button" className="add-backlog" onClick={() => setForm(current => ({ ...current, backlogs: [...current.backlogs, initialBacklog()] }))}><span aria-hidden="true">+</span> Add another subject</button>
-      </section>
+      </section>}
 
-      <section className="form-section" aria-labelledby="availability-heading">
-        <div className="section-heading"><span className="section-index">03</span><div><h3 id="availability-heading">Your study availability</h3><p>Set a realistic limit. We’ll use it to keep the plan manageable.</p></div></div>
+      {currentStep === 4 && <section ref={activeStepRef} className="form-section form-step" tabIndex={-1} aria-labelledby="availability-heading">
+        <div className="section-heading"><span className="section-index">05</span><div><h3 id="availability-heading">Your study availability</h3><p>Set a realistic limit. We’ll use it to keep the plan manageable.</p></div></div>
         <div className="availability-grid">
           <div className="form-group"><label htmlFor="exam-date">Next backlog exam date <span className="optional-label">If known</span></label><input id="exam-date" type="date" min={getLocalDate()} value={form.examDate} onChange={e => update("examDate", e.target.value)} /></div>
           <div className="form-group"><label htmlFor="daily-hours">Study time on an available day</label><div className="input-with-suffix"><input id="daily-hours" type="number" min="0.5" max="12" step="0.5" value={form.dailyStudyHours} onChange={e => update("dailyStudyHours", e.target.value)} required /><span>hours</span></div></div>
         </div>
         <fieldset className="study-days"><legend>Days you can study</legend><div className="day-options">{["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((label, index) => <label className="day-option" key={label}><input type="checkbox" checked={form.studyDays.includes(index)} onChange={() => toggleStudyDay(index)} /><span>{label}</span></label>)}</div></fieldset>
         {form.studyDays.length === 0 && <p className="field-hint" role="alert">Choose at least one study day to generate a plan.</p>}
-      </section>
+      </section>}
 
-      <div className="form-footer"><p>Your details are used to create this plan. Recommendations are guidance, not guaranteed exam outcomes.</p><button type="submit" className="btn-primary" disabled={isLoading || form.studyDays.length === 0}>{isLoading ? "Building your plan…" : "Build my study plan"}<span aria-hidden="true">→</span></button></div>
+      <div className="form-footer form-step-footer">
+        {currentStep === 4 && <p>Your details shape your plan. Recommendations are guidance, not guaranteed exam outcomes.</p>}
+        <div className="form-step-controls">
+          {currentStep > 0 && <button type="button" className="form-step-back" onClick={() => setCurrentStep(step => step - 1)}>Back</button>}
+          {currentStep < stepLabels.length - 1
+            ? <button type="button" className="btn-primary form-step-next" onClick={goNext}>Next <span aria-hidden="true">→</span></button>
+            : <button type="submit" className="btn-primary form-step-next" disabled={isLoading || form.studyDays.length === 0}>{isLoading ? "Building your plan…" : "Build my study plan"}<span aria-hidden="true">→</span></button>}
+        </div>
+      </div>
     </form>
   );
 }
